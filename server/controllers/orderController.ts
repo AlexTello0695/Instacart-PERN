@@ -41,9 +41,9 @@ export const createOrder = async (req: Request, res: Response) => {
     })
 
     const subtotal = orderItems.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0)
-    const deliveryFee = subtotal > 200 ? 0 : 199.99;
-    const tax = Math.round(subtotal * 0.08 * 100) / 100;
-    const total = Math.round((subtotal + deliveryFee + tax) * 100) / 100;
+    const deliveryFee = subtotal >= 200 ? 0 : 40;
+    
+    const total = Math.round((subtotal + deliveryFee) * 100) / 100;
 
     const order = await prisma.order.create({
         data: {
@@ -53,9 +53,9 @@ export const createOrder = async (req: Request, res: Response) => {
                 paymentMethod,
                 subtotal,
             deliveryFee,
-            tax,
+            
             total,
-            statusHistory: [{status: "Realizado", nota: "Pedido realizado exitosamente", timestamp: new Date()}]
+            statusHistory: [{ status: "Placed", note: "Pedido realizado exitosamente", timestamp: new Date() }]
         }
     })
 
@@ -127,7 +127,7 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
     }
 
     const history = (Array.isArray(order.statusHistory) ? order.statusHistory : []) as any[];
-    history.push({status, note: note || `Pedido ${status.toLowerCase()}`, timestamp: new Date()})
+    history.push({ status, note: note || `El pedido pasó a: ${status}`, timestamp: new Date() })
 
     const updateOrder = await prisma.order.update({
         where: {id: req.params.id as string},

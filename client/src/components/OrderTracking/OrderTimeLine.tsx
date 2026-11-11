@@ -1,24 +1,27 @@
-import { ClockIcon, CheckIcon, TruckIcon, PackageIcon } from "lucide-react";
+import { ClockIcon, CheckIcon, TruckIcon, PackageIcon, XIcon } from "lucide-react";
+import { statusFlow, statusLabels } from "../../utils/orderStatus";
 
 export default function OrderTimeLine({ order }: { order: any }) {
 
-    const allStatuses = ["Realizado", "Confirmado", "Asignado", "Empacado", "En Ruta", "Entregado"];
-    const currentIdx = allStatuses.indexOf(order.status);
+    // Posición actual usando los valores REALES de la BD (inglés)
+    const currentIdx = statusFlow.indexOf(order.status);
+    const isCancelled = order.status === "Cancelled";
 
-    const statusIcons: any = {
-        Realizado: ClockIcon,
-        Confirmado: CheckIcon,
-        Asignado: TruckIcon,
-        Empacado: PackageIcon,
-        "En Ruta": TruckIcon,
-        Entregado: CheckIcon,
+    // Iconos con llaves en inglés (porque ahora iteramos en inglés)
+    const statusIcons: Record<string, any> = {
+        Placed: ClockIcon,
+        Confirmed: CheckIcon,
+        Assigned: TruckIcon,
+        Packed: PackageIcon,
+        "Out for Delivery": TruckIcon,
+        Delivered: CheckIcon,
     };
 
     return (
         <div className="bg-white rounded-2xl p-6">
-            <h2 className="text-lg font-semibold text-app-green mb-6">Segumiento del Pedido</h2>
+            <h2 className="text-lg font-semibold text-app-green mb-6">Seguimiento del Pedido</h2>
             <div className="space-y-0">
-                {allStatuses.map((status, i) => {
+                {statusFlow.map((status, i) => {
                     const Icon = statusIcons[status] || PackageIcon;
                     const isCompleted = i <= currentIdx;
                     const isCurrent = i === currentIdx;
@@ -31,16 +34,29 @@ export default function OrderTimeLine({ order }: { order: any }) {
                                 <div className={`size-9 rounded-full flex-center shrink-0 ${isCompleted ? "bg-app-green text-white" : "bg-app-cream text-app-text-light"} ${isCurrent ? "ring-4 ring-app-green/20" : ""}`}>
                                     <Icon className="size-4" />
                                 </div>
-                                {i < allStatuses.length - 1 && <div className={`w-0.5 h-12 ${i < currentIdx ? "bg-app-green" : "bg-app-border"}`} />}
+                                {i < statusFlow.length - 1 && <div className={`w-0.5 h-12 ${i < currentIdx ? "bg-app-green" : "bg-app-border"}`} />}
                             </div>
                             <div className="pb-6">
-                                <p className={`text-sm font-semibold ${isCompleted ? "text-app-green" : "text-app-text-light"}`}>{status}</p>
-                                {historyEntry && <p className="text-xs text-app-text-light mt-0.5">{new Date(historyEntry.timestamp).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>}
+                                <p className={`text-sm font-semibold ${isCompleted ? "text-app-green" : "text-app-text-light"}`}>
+                                    {statusLabels[status]}
+                                </p>
+                                {historyEntry && (
+                                    <p className="text-xs text-app-text-light mt-0.5">
+                                        {new Date(historyEntry.timestamp).toLocaleString("es-MX", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     );
                 })}
             </div>
+
+            {/* Aviso especial para pedidos cancelados */}
+            {isCancelled && (
+                <div className="mt-2 p-3 rounded-xl bg-red-100 text-red-700 text-sm font-semibold flex items-center gap-2">
+                    <XIcon className="size-4" /> Pedido cancelado
+                </div>
+            )}
         </div>
-    )
+    );
 }

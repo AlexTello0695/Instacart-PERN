@@ -4,7 +4,7 @@ import { ArrowRightIcon, MinusIcon, PlusIcon, ShoppingBagIcon, Trash2Icon, XIcon
 
 // 🔧 Configuración de envío (fácil de ajustar en el futuro)
 const FREE_SHIPPING_THRESHOLD = 200;
-const DELIVERY_FEE = 49;
+const DELIVERY_FEE = 40;
 
 const CartSidebar = () => {
 

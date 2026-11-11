@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCart } from "../context/CartContext";
-import { dummyDashboardOrdersData, statusColors } from "../assets/assets";
+import { statusLabels, statusColors } from "../utils/orderStatus";
+import type { Order } from "../types"; 
 import Loading from "../components/Loading";
 import { CalendarIcon, ChevronRightIcon, PackageIcon } from "lucide-react";
+import api from "../config/api";
+import toast from "react-hot-toast";
 
 const MyOrders = () => {
 
@@ -14,13 +17,27 @@ const MyOrders = () => {
   const [activeTab, setActiveTab] = useState("all")
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const tabs = ["Todos", "Realizado", "En ruta", "Entregado"]
+  const tabs = [
+    { value: "all", label: "Todos" },
+    { value: "Placed", label: "Realizado" },
+    { value: "Packed", label: "Empacado" },
+    { value: "Out for Delivery", label: "En ruta" },
+    { value: "Delivered", label: "Entregado" },
+  ];
 
   const {clearCart} = useCart()
 
   const fetchOrders = async () => {
-    setOrders(dummyDashboardOrdersData as any)
-    setLoading(false)
+    setLoading(true)
+    try {
+      const params = activeTab !== "all" ? `?status=${activeTab}` : "";
+      const { data } = await api.get(`/orders${params}`) 
+      setOrders(data.orders)
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || error?.message);
+    }finally{
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -45,10 +62,10 @@ const MyOrders = () => {
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
           {tabs.map((tab) => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap transition-colors ${activeTab === tab ? "bg-app-green text-white" : "bg-white text-app-text-light hover:bg-app-cream"}`}>
-              {tab === 'all' ? "Todos los Pedidos" : tab}
+                key={tab.value}
+                onClick={() => setActiveTab(tab.value)}
+                className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap transition-colors ${activeTab === tab.value ? "bg-app-green text-white" : "bg-white text-app-text-light hover:bg-app-cream"}`}>
+                {tab.label}
             </button>
           ))}
         </div>
@@ -89,8 +106,8 @@ const MyOrders = () => {
                 </div>
                 {/* {Derecha} */}
                 <div className="flex items-center gap-2">
-                  <span className={`px-4 py-1 text-xs font-medium rounded-full ${statusColors[order.status] || "bg-gray-100 text-gray-700"}`}>
-                    {order.status}
+                  <span className={`px-4 py-1 text-xs font-medium rounded-full ${statusColors[order.status] ?? "bg-gray-100 text-gray-700"}`}>
+                    {statusLabels[order.status] ?? order.status}
                   </span>
                   <ChevronRightIcon />
                 </div>

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { Order } from "../types";
-import { dummyDashboardOrdersData } from "../assets/assets";
 import Loading from "../components/Loading";
 import { ArrowLeftIcon, MapPinIcon, PhoneIcon } from "lucide-react";
 import OrderOTP from "../components/OrderTracking/OrderOTP";
 import LiveMap from "../components/OrderTracking/LiveMap";
 import OrderTimeLine from "../components/OrderTracking/OrderTimeLine";
+import api from "../config/api";
+import { statusLabels, statusColors} from "../utils/orderStatus";
 
 const OrderTracking = () => {
 
@@ -18,9 +19,34 @@ const OrderTracking = () => {
   const [liveLocation, setLiveLocation] = useState<{lat: number; lng: number} | null>(null)
 
   useEffect(() => {
-    setOrder(dummyDashboardOrdersData.find((o) => o.id === id) as any)
-    setLoading(false)
+    api.get(`/orders/${id}`).then((res) => setOrder(res.data.order)).catch(() => navigate("/orders")).finally(() => setLoading(false))
   }, [id, navigate])
+
+  // Ubicación en vivo cada 10 segundos
+  useEffect(() => {
+    if(!order || ["Delivered", "Cancelled", "Placed"].includes(order.status)) return;
+
+    const fetchLocation = async () => {
+      try {
+        const { data } = await api.get(`/orders/${id}/location`)
+        if (data.liveLocation?.lat && data.liveLocation?.lng && data.liveLocation?.updatedAt) {
+          setLiveLocation({
+            lat: data.liveLocation.lat,
+            lng: data.liveLocation.lng
+          })
+        }
+        // también actualiza el estado del pedido si cambia
+        if (data.status && data.status !== order.status) {
+          setOrder((prev) => prev ? {...prev, status: data.status} : prev)
+        }
+      } catch {
+        
+      }
+    }
+    fetchLocation()
+    const interval = setInterval(fetchLocation, 10000)
+    return () => clearInterval(interval)
+  },[id, order?.status])
 
   if(loading) return <Loading />
   if(!order) null
@@ -45,8 +71,8 @@ const OrderTracking = () => {
               Realizada el {new Date(order!.createdAt).toLocaleDateString("es-MX", {day: "numeric", month: "long", year: "numeric"})}
             </p>
           </div>
-          <span className={`px-4 py-1.5 text-sm font-semibold rounded-full ${order!.status === "Entregado" ? "bg-green-100 text-green-700" : order!.status === "Cancelado" ? "bg-red-100 text-red-700" : "bg-app-orange/10 text-app-orange"}`}>
-            {order!.status}
+          <span className={`px-4 py-1.5 text-sm font-semibold rounded-full ${statusColors[order.status] ?? "bg-app-orange/10 text-app-orange"}`}>
+            {statusLabels[order.status] ?? order.status}
           </span>
         </div>
 
@@ -63,7 +89,7 @@ const OrderTracking = () => {
               <OrderTimeLine order={order}/>
 
               {/* {Repartidor} */}
-              {order?.deliveryPartner && order.status !== "Entregado" && order.status !== "Cancelado" && (
+              {order?.deliveryPartner && order.status !== "Delivered" && order.status !== "Cancelled" && (
                 <div className="bg-white rounded-2xl p-5 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="size-11 rounded-full bg-app-green flex-center">
@@ -145,12 +171,6 @@ const OrderTracking = () => {
                   <span className="text-app-text-light">Entrega</span>
                   <span>{order?.deliveryFee === 0 ? "Gratis" : `${currency}${order?.deliveryFee.toFixed(2)}`}</span>
                 </div>
-
-                {/* {Calculo de Impuestos}
-                <div className="flex justify-between">
-                  <span className="text-app-text-light">Impuestos</span>
-                  <span>{currency}{order?.tax.toFixed(2)}</span>
-                </div> */}
 
                 {/* {Calculo de Total} */}
                 <div className="flex justify-between pt-2 border-t border-app-border font-semibold text-app-green">
