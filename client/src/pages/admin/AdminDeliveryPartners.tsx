@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { PlusIcon, XIcon, TruckIcon, PhoneIcon, MailIcon } from "lucide-react";
 import type { DeliveryPartner } from "../../types";
 import Loading from "../../components/Loading";
-import { dummyDeliveryPartnerData } from "../../assets/assets";
+import api from "../../config/api";
+import toast from "react-hot-toast";
+
+// Diccionario de vehículos
+const vehicleLabels: Record<string, string> = {
+    bike: "Bicicleta",
+    scooter: "Motocicleta",
+    car: "Auto",
+};
 
 export default function AdminDeliveryPartners() {
     const [partners, setPartners] = useState<DeliveryPartner[]>([]);
@@ -12,8 +20,14 @@ export default function AdminDeliveryPartners() {
     const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", vehicleType: "bike" });
 
     const fetchPartners = async () => {
-        setPartners(dummyDeliveryPartnerData as any)
-        setTimeout(() => setLoading(false), 1000)
+        try {
+            const { data } = await api.get("/admin/delivery-partners");
+            setPartners(data.partners)
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "No se pudieron cargar los repartidores.");
+        } finally {
+            setLoading(false)
+        }
     };
 
     useEffect(() => {
@@ -22,11 +36,28 @@ export default function AdminDeliveryPartners() {
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
-
+        setSaving(true)
+        try {
+            await api.post("/admin/delivery-partners", form);
+            toast.success("Repartidor registrado con éxito");
+            setShowForm(false);
+            setForm({ name: "", email: "", password: "", phone: "", vehicleType: "bike" }); 
+            fetchPartners();
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "No se pudo registrar el repartidor.");
+        } finally {
+            setSaving(false)
+        }
     };
 
     const toggleActive = async (id: string, isActive: boolean) => {
-        console.log(id, isActive);
+        try {
+            await api.put(`/admin/delivery-partners/${id}`, { isActive: !isActive });
+            toast.success(isActive ? "Repartidor desactivado" : "Repartidor activado");
+            fetchPartners();
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "No se pudo actualizar el estado del repartidor.");
+        }
     };
 
     if (loading) return <Loading />;
@@ -34,9 +65,9 @@ export default function AdminDeliveryPartners() {
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
-                <h1 className="text-xl font-semibold text-zinc-900">Socio Repartidor</h1>
+                <h1 className="text-xl font-semibold text-zinc-900">Repartidores</h1>
                 <button onClick={() => setShowForm(true)} className="px-4 py-2 bg-app-green text-white text-sm font-semibold rounded-xl hover:bg-app-green-light transition-colors flex items-center gap-2">
-                    <PlusIcon className="size-4" /> Agregar Socio Repartidor
+                    <PlusIcon className="size-4" /> Agregar Repartidor
                 </button>
             </div>
 
@@ -44,8 +75,8 @@ export default function AdminDeliveryPartners() {
             {partners.length === 0 ? (
                 <div className="text-center py-16 bg-white rounded-2xl border border-app-border">
                     <TruckIcon className="size-12 text-app-border mx-auto mb-3" />
-                    <p className="text-lg font-semibold text-zinc-900 mb-1">No delivery partners</p>
-                    <p className="text-sm text-zinc-500">Onboard your first partner to get started</p>
+                    <p className="text-lg font-semibold text-zinc-900 mb-1">Sin repartidores</p>
+                    <p className="text-sm text-zinc-500">Registra tu primer repartidor para comenzar</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -58,7 +89,10 @@ export default function AdminDeliveryPartners() {
                                     </div>
                                     <div>
                                         <p className="font-semibold text-zinc-900 text-sm">{p.name}</p>
-                                        <p className="text-xs text-zinc-500 capitalize">{p.vehicleType}</p>
+                                        {/* Traduce el vehicleType al mostrarlo */}
+                                        <p className="text-xs text-zinc-500 capitalize">
+                                            {vehicleLabels[p.vehicleType] || p.vehicleType}
+                                        </p>
                                     </div>
                                 </div>
                                 <span className={`px-2.5 py-1 text-[10px] font-semibold rounded-full ${p.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
@@ -84,7 +118,7 @@ export default function AdminDeliveryPartners() {
                     <div className="fixed inset-0 z-50 flex-center p-4">
                         <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 w-full max-w-lg animate-fade-in">
                             <div className="flex items-center justify-between mb-5">
-                                <h2 className="text-lg font-semibold text-app-green">Registrar Socio Repartidor</h2>
+                                <h2 className="text-lg font-semibold text-app-green">Registrar Repartidor</h2>
                                 <button type="button" onClick={() => setShowForm(false)} className="p-2 hover:bg-app-cream rounded-lg"><XIcon className="size-5" /></button>
                             </div>
                             <div className="space-y-4">

@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet } from "react-router-dom";
-import { PlusIcon, PackageSearchIcon, ShoppingBagIcon, LogOutIcon, BarChart3Icon, ShieldIcon, Truck } from "lucide-react";
+import { PlusIcon, PackageSearchIcon, ShoppingBagIcon, LogOutIcon, BarChart3Icon, ShieldIcon, Truck, Bike } from "lucide-react";
 import Navbar from "../../components/NavBar";
 import { useAuth } from "../../context/AuthContext";
 
@@ -12,7 +12,7 @@ export default function AdminLayout() {
         { to: "/admin/products/new", label: "Agregar Producto", icon: PlusIcon },
         { to: "/admin/products", label: "Productos", icon: PackageSearchIcon },
         { to: "/admin/orders", label: "Pedidos", icon: ShoppingBagIcon },
-        { to: "/admin/delivery-partners", label: "Socio Repartidor", icon: Truck },
+        { to: "/admin/delivery-partners", label: "Repartidor", icon: Bike },
         { to: "/", label: "Salir", icon: LogOutIcon },
     ]
 

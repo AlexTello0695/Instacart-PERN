@@ -3,26 +3,40 @@ import { TruckIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import type { DeliveryPartner } from "../../types";
 import Loading from "../../components/Loading";
-import { dummyDashboardOrdersData, dummyDeliveryPartnerData } from "../../assets/assets";
+import api from "../../config/api";
+import { statusFlow, statusLabels, statusColors } from "../../utils/orderStatus";
 
 export default function AdminOrders() {
-
+    
     const currency = import.meta.env.VITE_CURRENCY_SYMBOL || "$";
-
+    
     const [orders, setOrders] = useState<any[]>([]);
     const [partners, setPartners] = useState<DeliveryPartner[]>([]);
     const [loading, setLoading] = useState(true);
     const [assignModal, setAssignModal] = useState<string | null>(null);
     const [selectedPartner, setSelectedPartner] = useState("");
-
+    
+    // Opciones del select
+    const statusOptions = [...statusFlow, "Cancelled"];
+    
     const fetchOrders = async () => {
-        setOrders(dummyDashboardOrdersData)
-        setTimeout(() => setLoading(false), 1000)
+        try {
+            const {data} = await api.get("/orders/all")
+            setOrders(data.orders)
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || "No se pudieron cargar los pedidos.")
+        }finally{
+            setLoading(false)
+        }
     };
 
     const fetchPartners = async () => {
-        setPartners(dummyDeliveryPartnerData as any)
-        setTimeout(() => setLoading(false), 1000)
+        try {
+            const {data} = await api.get("/admin/delivery-partners")
+            setPartners(data.partners.filter((p: DeliveryPartner) => p.isActive))
+        } catch (error:any){
+            toast.error(error?.response?.data?.message || "No se pudieron cargar los repartidores.")
+        }
     };
 
     useEffect(() => {
@@ -31,26 +45,28 @@ export default function AdminOrders() {
     }, []);
 
     const handleStatusChange = async (id: string, newStatus: string) => {
-        console.log(id, newStatus);
+        try {
+            await api.put(`/orders/${id}/status`, {status: newStatus})
+            toast.success("Estado del pedido actualizado")
+            fetchOrders()
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || "No se pudo actualizar el estado del pedido")
+        }
     };
 
     const handleAssign = async () => {
         if (!assignModal || !selectedPartner) return;
-        toast.success("Delivery partner assigned!");
-        setAssignModal(null);
-        setSelectedPartner("");
+        try {
+            await api.put(`/admin/orders/${assignModal}/assign`, {partnerId: selectedPartner})
+            toast.success("¡Un repartidor ha sido asignado!");
+            setAssignModal(null);
+            setSelectedPartner("")
+            fetchOrders()
+        } catch (error:any) {
+            toast.error(error?.response?.data?.message || "No se pudo asignar un repartidor")
+        }
     };
 
-    const statusOptions = ["Realizado", "Confirmado", "Asignado", "Empacado", "En Ruta", "Entregado", "Cancelado"];
-    const statusColors: any = {
-        Realizado: "bg-blue-100 text-blue-800",
-        Confirmado: "bg-amber-100 text-amber-800",
-        Asignado: "bg-indigo-100 text-indigo-800",
-        Empacado: "bg-cyan-100 text-cyan-800",
-        "En Ruta": "bg-purple-100 text-purple-800",
-        Entregado: "bg-green-100 text-green-800",
-        Cancelado: "bg-red-100 text-red-800",
-    };
 
     if (loading) return <Loading />
 
@@ -58,7 +74,7 @@ export default function AdminOrders() {
         <>
             <div className="bg-white rounded-2xl shadow-sm border border-app-border overflow-hidden">
                 <div className="px-6 py-5 border-b border-app-border">
-                    <h2 className="text-xl font-semibold text-zinc-900">Orders</h2>
+                    <h2 className="text-xl font-semibold text-zinc-900">Pedidos</h2>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm whitespace-nowrap">
@@ -81,11 +97,13 @@ export default function AdminOrders() {
                                     <tr key={order.id} className="hover:bg-zinc-50/50 transition-colors">
                                         <td className="px-6 py-4">
                                             <p className="font-semibold text-zinc-900">#{order.id.slice(-6)}</p>
-                                            <p className="text-xs text-zinc-500">{new Date(order.createdAt).toLocaleString()}</p>
+                                            <p className="text-xs text-zinc-500">
+                                                {new Date(order.createdAt).toLocaleString("es-MX", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                            </p>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <p className="font-medium text-zinc-900">{order.user?.name || "Unknown User"}</p>
-                                            <p className="text-xs text-zinc-500">{order.user?.email || "No email"}</p>
+                                            <p className="font-medium text-zinc-900">{order.user?.name || "Usuario desconocido"}</p>
+                                            <p className="text-xs text-zinc-500">{order.user?.email || "Sin correo"}</p>
                                         </td>
                                         <td className="px-6 py-4 font-medium">{currency}{order.total.toFixed(2)}</td>
                                         <td className="px-6 py-4">
@@ -109,9 +127,11 @@ export default function AdminOrders() {
                                             <select
                                                 value={order.status}
                                                 onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border-r-8 border-transparent outline-none cursor-pointer leading-tight ${statusColors[order.status] || "bg-zinc-100 text-zinc-800"}`}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border-r-8 border-transparent outline-none cursor-pointer leading-tight ${statusColors[order.status] ?? "bg-zinc-100 text-zinc-800"}`}
                                             >
-                                                {statusOptions.map((s) => (<option key={s} value={s}>{s}</option>))}
+                                                {statusOptions.map((s) => (
+                                                    <option key={s} value={s}>{statusLabels[s]}</option>
+                                                ))}
                                             </select>
                                         </td>
                                     </tr>
@@ -128,9 +148,9 @@ export default function AdminOrders() {
                     <div className="fixed inset-0 bg-app-cream/80 backdrop-blur z-50" onClick={() => setAssignModal(null)} />
                     <div className="fixed inset-0 z-50 flex-center p-4">
                         <div className="bg-white rounded-2xl p-6 w-full max-w-sm animate-fade-in">
-                            <h3 className="text-lg font-semibold text-app-green mb-4">Asignar Socio Repartidor</h3>
+                            <h3 className="text-lg font-semibold text-app-green mb-4">Asignar Repartidor</h3>
                             {partners.length === 0 ? (
-                                <p className="text-sm text-zinc-500 mb-4">Sin Socios Repartidores Activos. Por favor, agrega un socio repartidor.</p>
+                                <p className="text-sm text-zinc-500 mb-4">Sin repartidores activos. Por favor, agrega un repartidor.</p>
                             ) : (
                                 <div className="space-y-2 mb-5 max-h-60 overflow-y-auto">
                                     {partners.map((p) => (
@@ -148,8 +168,8 @@ export default function AdminOrders() {
                                 </div>
                             )}
                             <div className="flex gap-2">
-                                <button onClick={() => setAssignModal(null)} className="flex-1 py-2.5 text-sm font-medium text-zinc-600 bg-zinc-100 rounded-xl hover:bg-zinc-200 transition-colors">Cancel</button>
-                                <button onClick={handleAssign} disabled={!selectedPartner} className="flex-1 py-2.5 text-sm font-medium text-white bg-app-green rounded-xl hover:bg-app-green-light transition-colors disabled:opacity-50">Assign</button>
+                                <button onClick={() => setAssignModal(null)} className="flex-1 py-2.5 text-sm font-medium text-zinc-600 bg-zinc-100 rounded-xl hover:bg-zinc-200 transition-colors">Cancelar</button>
+                                <button onClick={handleAssign} disabled={!selectedPartner} className="flex-1 py-2.5 text-sm font-medium text-white bg-app-green rounded-xl hover:bg-app-green-light transition-colors disabled:opacity-50">Asignar</button>
                             </div>
                         </div>
                     </div>

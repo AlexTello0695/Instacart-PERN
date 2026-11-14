@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { PackageIcon, UsersIcon, ShoppingBagIcon, AlertTriangleIcon } from "lucide-react";
 import Loading from "../../components/Loading";
-import { dummyAdminDashboardData, statusColors } from "../../assets/assets";
+import api from "../../config/api";
+import { statusLabels, statusColors} from "../../utils/orderStatus";
 
 interface Stats {
     totalOrders: number;
@@ -20,10 +21,10 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        setTimeout(() => {
-            setStats(dummyAdminDashboardData);
-            setLoading(false);
-        }, 1000);
+        api.get("/admin/stats")
+        .then((res) => setStats(res.data))
+        .catch(() => {})
+        .finally(() => setLoading(false))
     }, []);
 
     const cards = stats
@@ -90,8 +91,8 @@ export default function AdminDashboard() {
                                         <td className="px-6 py-4 text-zinc-600">{order.items?.length || 0} items</td>
                                         <td className="px-6 py-4 font-medium">{currency}{order.total?.toFixed(2)}</td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColors[order.status] || "bg-zinc-100 text-zinc-600"}`}>
-                                                {order.status}
+                                            <span className={`px-3 py-1 text-xs font-medium rounded-full ${statusColors[order.status] ?? "bg-gray-100 text-gray-700"}`}>
+                                                {statusLabels[order.status] ?? order.status}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-zinc-500">{new Date(order.createdAt).toLocaleDateString()}</td>

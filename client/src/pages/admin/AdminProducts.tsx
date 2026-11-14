@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { PlusIcon, EditIcon, XIcon } from "lucide-react";
 import type { Product } from "../../types";
 import Loading from "../../components/Loading";
-import { dummyProducts } from "../../assets/assets";
+import api from "../../config/api";
+import toast from "react-hot-toast";
+import { categoryLabels } from "../../utils/categoryLabels"; // ← nuevo import
 
 export default function AdminProducts() {
 
@@ -13,10 +15,14 @@ export default function AdminProducts() {
     const [loading, setLoading] = useState(true);
 
     const fetchProducts = async () => {
-        setProducts(dummyProducts);
-        setTimeout(() => {
-            setLoading(false);
-        }, 1000);
+        try {
+            const { data } = await api.get("/products")
+            setProducts(data.products)
+        } catch (error : any) {
+            toast.error(error.response?.data?.message || error?.message)
+        }finally{
+            setLoading(false)
+        }
     };
 
     useEffect(() => {
@@ -24,8 +30,14 @@ export default function AdminProducts() {
     }, []);
 
     const handleMarkOutOfStock = async (id: string, name: string) => {
-        if (!window.confirm(`Seguro que quieres marcar el producto "${name}" como sin stock?`)) return;
-        console.log(id);
+        if (!window.confirm(`¿Seguro que quieres marcar el producto "${name}" como sin existencias?`)) return;
+        try {
+            await api.delete(`/products/${id}`)
+            toast.success("Producto marcado como sin existencias");
+            fetchProducts();
+        } catch (error : any) {
+            toast.error(error.response?.data?.message || "No se pudo actualizar el producto.")
+        }
     };
 
     if (loading) return <Loading />
@@ -35,7 +47,7 @@ export default function AdminProducts() {
             <div className="bg-white rounded-2xl shadow-sm border border-app-border overflow-hidden">
                 <div className="px-6 py-5 border-b border-app-border flex items-center justify-between gap-4 flex-wrap">
                     <h2 className="text-xl font-semibold text-zinc-900">Productos</h2>
-                    <Link to="/admin/products/new" className="flex items-center gap-2 px-4 py-2 bg-app-green text-white rounded-xl hover:bg-green-950 transition-colors font-medium text-sm">
+                    <Link to="/admin/products/new" className="flex items-center gap-2 px-4 py-2 bg-app-green text-white rounded-xl hover:bg-app-green-dark transition-colors font-medium text-sm">
                         <PlusIcon className="size-4" /> Agregar Producto
                     </Link>
                 </div>
@@ -45,6 +57,7 @@ export default function AdminProducts() {
                             <tr>
                                 <th className="px-6 py-4">Producto</th>
                                 <th className="px-6 py-4">Precio</th>
+                                <th className="px-6 py-4">Unidad</th> {/* ← nueva columna */}
                                 <th className="px-6 py-4">Stock</th>
                                 <th className="px-6 py-4 text-right">Acciones</th>
                             </tr>
@@ -52,7 +65,7 @@ export default function AdminProducts() {
                         <tbody className="divide-y divide-app-border">
                             {products.length === 0 ? (
                                 <tr>
-                                    <td colSpan={4} className="px-6 py-8 text-center text-zinc-500">No products found.</td>
+                                    <td colSpan={5} className="px-6 py-8 text-center text-zinc-500">No se encontraron productos.</td>
                                 </tr>
                             ) : (
                                 products.map(product => (
@@ -62,11 +75,14 @@ export default function AdminProducts() {
                                                 <img src={product.image} alt={product.name} className="size-12 rounded-lg object-cover" />
                                                 <div>
                                                     <p className="font-semibold text-zinc-900">{product.name}</p>
-                                                    <p className="text-xs text-zinc-500">{product.category || "Sin Categoría"}</p>
+                                                    <p className="text-xs text-zinc-500">
+                                                        {categoryLabels[product.category] || product.category || "Sin Categoría"}
+                                                    </p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 font-medium">{currency}{product.price.toFixed(2)}</td>
+                                        <td className="px-6 py-4 text-xs text-zinc-600">{product.unit}</td> {/* ← nueva celda */}
                                         <td className="px-6 py-4">
                                             <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${product.stock > 0 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                                                 {product.stock > 0 ? `${product.stock} en stock` : "Sin stock"}
