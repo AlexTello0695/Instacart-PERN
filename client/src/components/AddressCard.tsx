@@ -1,4 +1,3 @@
-import type { FC } from 'react'
 import type { Address } from '../types';
 import { CheckIcon, MapPinIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import api from '../config/api';
@@ -19,7 +18,7 @@ const AddressCard = ({addr, onEditHandler, setAddresses} : AddressCardProps) => 
             const confirm = window.confirm("¿Estás seguro(a) de eliminar esta dirección?");
             if(!confirm) return;
             const { data } = await api.delete(`/addresses/${id}`);
-            setAddress(data.addresses);
+            setAddresses(data.addresses);
             updateUser({addresses: data.addresses})
             toast.success('Dirección eliminada')
         } catch (error: any) {

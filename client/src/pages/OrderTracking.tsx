@@ -71,8 +71,8 @@ const OrderTracking = () => {
               Realizada el {new Date(order!.createdAt).toLocaleDateString("es-MX", {day: "numeric", month: "long", year: "numeric"})}
             </p>
           </div>
-          <span className={`px-4 py-1.5 text-sm font-semibold rounded-full ${statusColors[order?.status] ?? "bg-app-orange/10 text-app-orange"}`}>
-            {statusLabels[order?.status] ?? order?.status}
+          <span className={`px-4 py-1.5 text-sm font-semibold rounded-full ${statusColors[order!.status] ?? "bg-app-orange/10 text-app-orange"}`}>
+            {statusLabels[order!.status] ?? order!.status}
           </span>
         </div>
 
