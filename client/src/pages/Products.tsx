@@ -7,6 +7,7 @@ import Loading from "../components/Loading";
 import FilterPanel from "../components/FilterPanel";
 import api from "../config/api";
 import toast from "react-hot-toast";
+import type { Product } from "../types";
 
 const Products = () => {
 

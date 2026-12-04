@@ -5,7 +5,6 @@ import CancelModal from "../../components/Delivery/CancelModal";
 import DeliveryOrderCard from "../../components/Delivery/DeliveryOrderCard";
 import Loading from "../../components/Loading";
 import type { Order } from "../../types";
-import { dummyDashboardOrdersData } from "../../assets/assets";
 import toast from "react-hot-toast";
 import axios from "axios";
 
@@ -19,7 +18,7 @@ export default function DeliveryDashboard() {
 
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState<"activos" | "completados">("activos");
+    const [tab, setTab] = useState<"active" | "completed">("active");
     const [tracking, setTracking] = useState(false);
 
     // OTP modal

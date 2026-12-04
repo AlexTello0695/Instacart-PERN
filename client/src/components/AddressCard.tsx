@@ -1,4 +1,4 @@
-import React from 'react'
+import type { FC } from 'react'
 import type { Address } from '../types';
 import { CheckIcon, MapPinIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import api from '../config/api';
@@ -10,7 +10,7 @@ interface AddressCardProps {
     onEditHandler: (addr: Address) => void
     setAddresses: (addresses: Address[]) => void
 }
-const AddressCard = ({addr, onEditHandler, setAddress} : AddressCardProps) => {
+const AddressCard = ({addr, onEditHandler, setAddresses} : AddressCardProps) => {
 
     const {updateUser} = useAuth()
 
