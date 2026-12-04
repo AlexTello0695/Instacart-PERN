@@ -1,8 +1,10 @@
 import { KeyRoundIcon } from 'lucide-react'
 
 export default function OrderOTP({ order }: { order: any }) {
-    const showOtp = order.deliveryOtp && ["Asignado", "Empacado", "En ruta"].includes(order.status);
+    const showOtp = order.deliveryOtp && ["Assigned", "Packed", "Out for Delivery"].includes(order.status);
+    
     if (!showOtp) return null;
+
     return (
         <div className="bg-linear-to-r from-app-green to-app-green-light rounded-2xl p-6 text-white">
             <div className="flex items-center gap-3 mb-3">
@@ -11,7 +13,7 @@ export default function OrderOTP({ order }: { order: any }) {
                 </div>
                 <div>
                     <h3 className="font-semibold">Código de Entrega OTP</h3>
-                    <p className="text-xs text-white/70">Comparte este código con tu socio repartidor</p>
+                    <p className="text-xs text-white/70">Comparte este código con tu repartidor al recibir tu pedido</p>
                 </div>
             </div>
             <div className="flex gap-2 mt-2">

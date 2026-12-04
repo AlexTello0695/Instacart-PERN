@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PackageIcon, NavigationIcon } from "lucide-react";
 import OtpModal from "../../components/Delivery/OtpModal";
 import CancelModal from "../../components/Delivery/CancelModal";
@@ -6,6 +6,14 @@ import DeliveryOrderCard from "../../components/Delivery/DeliveryOrderCard";
 import Loading from "../../components/Loading";
 import type { Order } from "../../types";
 import { dummyDashboardOrdersData } from "../../assets/assets";
+import toast from "react-hot-toast";
+import axios from "axios";
+
+const API_URL = import.meta.env.VITE_BASE_URL || "http://localhost:5000/api";
+
+const getAuthHeaders = () => ({
+    headers: {Authorization: `Bearer ${localStorage.getItem("delivery_token")}`}
+})
 
 export default function DeliveryDashboard() {
 
@@ -22,77 +30,161 @@ export default function DeliveryDashboard() {
     // Cancel modal
     const [cancelModal, setCancelModal] = useState<string | null>(null);
     const [cancelReason, setCancelReason] = useState("");
+    const watchIdRef = useRef<number | null>(null)
 
     const fetchOrders = async () => {
         setLoading(true);
-        setOrders(dummyDashboardOrdersData as any);
-        setLoading(false);
+        try {
+            const { data } = await axios.get(`${API_URL}/delivery/my-deliveries?status=${tab}`, getAuthHeaders())
+            setOrders(data.orders)
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Error al intentar cargar los pedidos");
+        } finally{
+            setLoading(false)        }
     };
 
     useEffect(() => {
         fetchOrders();
     }, [tab]);
 
-    const handleUpdateStatus = async (orderId: string, status: string) => {
-        console.log(orderId, status);
-    };
+    //Enviar la ubicación cada 10 segundos para entregas activas
+    useEffect(() => {
+        const activeOrders = orders.filter((o) => ["Assigned", "Packed", "Out for Delivery"].includes(o.status));
+
+        if (activeOrders.length === 0 || !tracking) {
+            if (watchIdRef.current !== null) {
+                navigator.geolocation.clearWatch(watchIdRef.current);
+                watchIdRef.current = null;
+            }
+            return;
+        }
+
+        const sendLocation = (pos: GeolocationPosition) => {
+            const {latitude: lat, longitude: lng} = pos.coords;
+            activeOrders.forEach((order) => {
+                axios.put(`${API_URL}/delivery/my-deliveries${order.id}/location`, {lat, lng},getAuthHeaders()).catch(() => {})
+            });
+        }
+
+        watchIdRef.current = navigator.geolocation.watchPosition(sendLocation, () => {}, {
+            enableHighAccuracy: true,
+            maximumAge: 10000,
+        })
+
+        //Envía también a intervalos para obtener actualizaciones más constantes
+        const interval = setInterval(() => {
+            navigator.geolocation.getCurrentPosition(sendLocation, () => {}, {enableHighAccuracy: true})
+        },10000)
+
+        return () => {
+            if (watchIdRef.current !== null) {
+                navigator.geolocation.clearWatch(watchIdRef.current)
+                watchIdRef.current = null;
+            }
+            clearInterval(interval)
+        }
+    }, [orders, tracking])
+
+const handleUpdateStatus = async (orderId: string, status: string) => {
+    try {
+        // ✅ Corregido: falta la "/" antes de ${orderId}
+        await axios.put(`${API_URL}/delivery/my-deliveries/${orderId}/status`, {status}, getAuthHeaders());
+        
+        // Bonus: Traducimos el toast para que no muestre "Packed" sino "Empacado"
+        const statusLabels: Record<string, string> = {
+            "Packed": "Empacado",
+            "Out for Delivery": "En Ruta",
+            "Delivered": "Entregado",
+            "Cancelled": "Cancelado"
+        };
+        
+        toast.success(`Estado actualizado a ${statusLabels[status] || status}`);
+        fetchOrders();
+    } catch (error: any) {
+        toast.error(error?.response?.data?.message || "No se pudo actualizar el estado");
+    }
+};
 
     const handleComplete = async () => {
-        if (!otpModal || !otp) return;
-        setSubmitting(true);
-        setTimeout(() => {
-            setSubmitting(false);
-            setOtpModal(null);
-            setOtp("");
-        }, 1000);
-    };
-
+    if (!otpModal || !otp) return;
+    setSubmitting(true);
+    try {
+        await axios.put(`${API_URL}/delivery/my-deliveries/${otpModal}/complete`, {otp}, getAuthHeaders());
+        
+        toast.success("¡Entrega de Pedido Completada!");
+        setOtpModal(null);
+        setOtp("");
+        fetchOrders();
+    } catch (error : any) {
+        toast.error(error?.response?.data?.message || error?.message);
+    } finally{
+        setSubmitting(false)
+    }
+};
     const handleCancel = async () => {
         if (!cancelModal) return;
         setSubmitting(true);
-        setTimeout(() => {
-            setSubmitting(false);
+        try {
+            await axios.put(`${API_URL}/delivery/my-deliveries${cancelModal}/cancel`, {reason: cancelReason}, getAuthHeaders());
+            toast.success("Entrega de Pedido Cancelada");
             setCancelModal(null);
             setCancelReason("");
-        }, 1000);
+            fetchOrders();
+        } catch (error : any) {
+            toast.error(error?.response?.data?.message || "Error");
+        } finally{
+            setSubmitting(false)
+        }
     }
 
     return (
-        <div className="space-y-6">
-            {/* Tabs + Tracking toggle */}
-            <div className="flex items-center gap-2 flex-wrap">
-                {(["active", "completed"] as const).map((t) => (
-                    <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 text-sm font-medium rounded-xl transition-colors ${tab === t ? "bg-app-green text-white" : "bg-white text-zinc-600 hover:bg-app-cream border border-app-border"}`}>
-                        {t === "active" ? "Active" : "Completed"}
-                    </button>
-                ))}
-                <div className="ml-auto">
-                    <button onClick={() => setTracking((prev) => !prev)} className={`px-4 py-2 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${tracking ? "bg-green-600 text-white" : "bg-white text-zinc-600 border border-app-border hover:bg-app-cream"}`}>
-                        <NavigationIcon className={`w-3.5 h-3.5 ${tracking ? "animate-pulse" : ""}`} />
-                        {tracking ? "Compartiendo Ubicación" : "Compartir Ubicación"}
-                    </button>
-                </div>
+    <div className="space-y-6">
+        {/* Tabs + Tracking toggle */}
+        <div className="flex items-center gap-2 flex-wrap">
+            {(["active", "completed"] as const).map((t) => (
+                <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 text-sm font-medium rounded-xl transition-colors ${tab === t ? "bg-app-green text-white" : "bg-white text-zinc-600 hover:bg-app-cream border border-app-border"}`}>
+                    {t === "active" ? "Activos" : "Entregados"}
+                </button>
+            ))}
+            <div className="ml-auto">
+                <button onClick={() => setTracking((prev) => !prev)} className={`px-4 py-2 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${tracking ? "bg-green-600 text-white" : "bg-white text-zinc-600 border border-app-border hover:bg-app-cream"}`}>
+                    <NavigationIcon className={`w-3.5 h-3.5 ${tracking ? "animate-pulse" : ""}`} />
+                    {tracking ? "Compartiendo Ubicación" : "Compartir Ubicación"}
+                </button>
             </div>
-
-            {/* Orders */}
-            {loading ? (
-                <Loading />
-            ) : orders.length === 0 ? (
-                <div className="text-center py-16 bg-white rounded-2xl border border-app-border">
-                    <PackageIcon className="size-12 text-app-border mx-auto mb-3" />
-                    <p className="text-lg font-semibold text-zinc-900 mb-1">No {tab} deliveries</p>
-                    <p className="text-sm text-zinc-500">{tab === "active" ? "You'll see new assignments here" : "Completed deliveries will appear here"}</p>
-                </div>
-            ) : (
-                <div className="space-y-4">
-                    {orders.map((order) => <DeliveryOrderCard key={order.id} order={order} tab={tab} handleUpdateStatus={handleUpdateStatus} setOtpModal={setOtpModal} setCancelModal={setCancelModal} />)}
-                </div>
-            )}
-
-            {/* OTP Modal */}
-            {otpModal && <OtpModal setOtpModal={setOtpModal} otp={otp} setOtp={setOtp} handleComplete={handleComplete} submitting={submitting} />}
-            {/* Cancel Modal */}
-            {cancelModal && <CancelModal setCancelModal={setCancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} handleCancel={handleCancel} submitting={submitting} />}
         </div>
+
+        {/* Orders */}
+        {loading ? (
+            <Loading />
+        ) : orders.length === 0 ? (
+            <div className="text-center py-16 bg-white rounded-2xl border border-app-border">
+                <PackageIcon className="size-12 text-app-border mx-auto mb-3" />
+                
+                {/* FIX 1: Traducimos el título dinámico correctamente */}
+                <p className="text-lg font-semibold text-zinc-900 mb-1">
+                    Sin pedidos {tab === "active" ? "activos" : "entregados"}
+                </p>
+                
+                {/* FIX 2: Traducimos el mensaje de estado vacío */}
+                <p className="text-sm text-zinc-500">
+                    {tab === "active" 
+                        ? "Las nuevas asignaciones aparecerán aquí" 
+                        : "Tus pedidos entregados aparecerán aquí"
+                    }
+                </p>
+            </div>
+        ) : (
+            <div className="space-y-4">
+                {orders.map((order) => <DeliveryOrderCard key={order.id} order={order} tab={tab} handleUpdateStatus={handleUpdateStatus} setOtpModal={setOtpModal} setCancelModal={setCancelModal} />)}
+            </div>
+        )}
+
+        {/* OTP Modal */}
+        {otpModal && <OtpModal setOtpModal={setOtpModal} otp={otp} setOtp={setOtp} handleComplete={handleComplete} submitting={submitting} />}
+        
+        {/* Cancel Modal */}
+        {cancelModal && <CancelModal setCancelModal={setCancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} handleCancel={handleCancel} submitting={submitting} />}
+    </div>
     );
 }

@@ -1,6 +1,7 @@
 import { CheckCircleIcon, ClockIcon, MapPinIcon, PhoneIcon, TruckIcon, XCircleIcon } from 'lucide-react'
 import type { Order } from '../../types'
-import { statusColors } from '../../assets/assets';
+// 1. Importamos los diccionarios compartidos (fuera el de assets)
+import { statusColors, statusLabels } from '../../utils/orderStatus';
 
 interface DeliveryOrderCardProps {
     order: Order;
@@ -14,7 +15,8 @@ export default function DeliveryOrderCard({ order, tab, handleUpdateStatus, setO
 
     const currency = import.meta.env.VITE_CURRENCY_SYMBOL || "$";
 
-    const user = typeof order.user === "object" ? order.user : { name: "Customer", email: "", phone: "" };
+    // 2. Traducimos el fallback de "Customer" a "Cliente"
+    const user = typeof order.user === "object" ? order.user : { name: "Cliente", email: "", phone: "" };
 
     return (
         <div key={order.id} className="bg-white rounded-2xl border border-app-border overflow-hidden">
@@ -22,8 +24,9 @@ export default function DeliveryOrderCard({ order, tab, handleUpdateStatus, setO
             <div className="px-5 py-4 border-b border-app-border flex items-center justify-between">
                 <div className="flex items-center gap-3">
                     <span className="text-sm font-mono text-zinc-500">#{order.id.slice(-6).toUpperCase()}</span>
+                    {/* 3. Usamos statusLabels para mostrar "Asignado" en vez de "Assigned", y statusColors para el color correcto */}
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${statusColors[order.status] || "bg-zinc-100 text-zinc-600"}`}>
-                        {order.status}
+                        {statusLabels[order.status] || order.status}
                     </span>
                 </div>
                 <span className="text-sm font-semibold text-zinc-900">{currency}{order.total.toFixed(2)}</span>
@@ -49,23 +52,29 @@ export default function DeliveryOrderCard({ order, tab, handleUpdateStatus, setO
                 </div>
 
                 {/* Items count */}
-                <p className="text-xs text-zinc-500">{order.items.length} item{order.items.length > 1 ? "s" : ""} • {order.paymentMethod.toUpperCase()}</p>
+                {/* 4. Traducimos "item/items" a "producto/productos" */}
+                <p className="text-xs text-zinc-500">
+                    {order.items.length} {order.items.length > 1 ? "productos" : "producto"} • {order.paymentMethod.toUpperCase()}
+                </p>
             </div>
 
             {/* Actions */}
             {tab === "active" && (
                 <div className="px-5 py-3 border-t border-app-border flex flex-wrap gap-2">
+                    
                     {(order.status === "Assigned" || order.status === "Packed") && (
                         <button onClick={() => handleUpdateStatus(order.id, order.status === "Assigned" ? "Packed" : "Out for Delivery")} className="px-4 py-2 text-sm font-medium bg-blue-50 text-blue-700 rounded-xl hover:bg-blue-100 transition-colors flex items-center gap-1.5">
                             <TruckIcon className="w-3.5 h-3.5" />
-                            {order.status === "Assigned" ? "Mark Packed" : "Out for Delivery"}
+                            {order.status === "Assigned" ? "Marcar Empacado" : "Salir a Entrega"}
                         </button>
                     )}
+                    
                     {order.status === "Out for Delivery" && (
                         <button onClick={() => setOtpModal(order.id)} className="px-4 py-2 text-sm font-medium bg-green-50 text-green-700 rounded-xl hover:bg-green-100 transition-colors flex items-center gap-1.5">
-                            <CheckCircleIcon className="w-3.5 h-3.5" /> Mark Delivered
+                            <CheckCircleIcon className="w-3.5 h-3.5" /> Marcar Entregado
                         </button>
                     )}
+                    
                     {order.status !== "Delivered" && order.status !== "Cancelled" && (
                         <button onClick={() => setCancelModal(order.id)} className="px-4 py-2 text-sm font-medium bg-red-50 text-red-700 rounded-xl hover:bg-red-100 transition-colors flex items-center gap-1.5">
                             <XCircleIcon className="w-3.5 h-3.5" /> Cancelar

@@ -72,7 +72,7 @@ export const assignDeliveryPartner = async (req: Request, res: Response) => {
     const { partnerId } = req.body;
 
     const order = await prisma.order.findUnique({
-        where: {id: req.params.is as string}
+        where: {id: req.params.id as string}
     })
 
     const partner = await prisma.deliveryPartner.findUnique({
